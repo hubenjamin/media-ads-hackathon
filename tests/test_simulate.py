@@ -52,3 +52,9 @@ def test_even_split_is_suboptimal_under_truth():
         w = rng.dirichlet(np.ones(len(CHANNELS))) * WEEKLY
         best = max(best, total(dict(zip(CHANNELS, w))))
     assert best > total(even)
+
+
+def test_spend_sigma_widens_spend_range():
+    narrow = simulate(200, seed=2, spend_sigma=0.2)
+    wide = simulate(200, seed=2, spend_sigma=0.8)
+    assert np.log(wide.spend["meta"]).std() > 2 * np.log(narrow.spend["meta"]).std()

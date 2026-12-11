@@ -125,3 +125,8 @@ def round_to_dollars(x: Dict[str, float], budget: int) -> Dict[str, int]:
     for i in range(abs(remainder)):
         floors[order[i % len(order)]] += 1 if remainder > 0 else -1
     return floors
+
+
+# Awareness goal in a brief = minimum spend on upper-funnel channels.
+AWARENESS_CHANNELS = ("ctv", "tiktok")
+AWARENESS_FLOOR_SHARE = 0.10

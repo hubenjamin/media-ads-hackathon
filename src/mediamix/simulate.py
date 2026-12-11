@@ -51,6 +51,7 @@ def simulate(
     base_alloc: Optional[Dict[str, float]] = None,
     start_week: int = 0,
     prior_spend: Optional[Dict[str, np.ndarray]] = None,
+    spend_sigma: float = 0.6,
 ) -> Dataset:
     """Simulate `weeks` weeks starting at week index `start_week`.
 
@@ -59,7 +60,7 @@ def simulate(
     """
     rng = np.random.default_rng(seed)
     base = base_alloc or {c: WEEKLY_BUDGET / len(CHANNELS) for c in CHANNELS}
-    spend = {c: base[c] * rng.lognormal(0.0, 0.4, weeks) for c in CHANNELS}
+    spend = {c: base[c] * rng.lognormal(0.0, spend_sigma, weeks) for c in CHANNELS}
     contrib = {}
     for c in CHANNELS:
         p = TRUE_PARAMS[c]
