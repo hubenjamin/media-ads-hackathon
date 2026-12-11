@@ -27,8 +27,8 @@ def test_revenue_decomposes():
 
 def test_baseline_continues_across_rounds():
     d = simulate(4, seed=7, start_week=52)
-    expected = 40000 + 150 * 52 + 4000 * math.sin(2 * math.pi * 52 / 52)
-    assert TRUE_BASELINE == (40000.0, 150.0, 4000.0, 0.0)
+    expected = 60000 + 225 * 52 + 6000 * math.sin(2 * math.pi * 52 / 52)
+    assert TRUE_BASELINE == (60000.0, 225.0, 6000.0, 0.0)
     assert d.baseline[0] == pytest.approx(expected)
 
 

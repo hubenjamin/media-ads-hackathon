@@ -13,18 +13,18 @@ CHANNELS = ["search", "meta", "tiktok", "ctv", "retail"]
 
 # search saturates earliest, ctv latest; theta = carry-over, s <= 1 keeps curves concave.
 TRUE_PARAMS: Dict[str, ChannelParams] = {
-    "search": ChannelParams(vmax=14000.0, k=700.0, s=0.8, theta=0.1),
-    "meta": ChannelParams(vmax=38000.0, k=6000.0, s=0.8, theta=0.3),
-    "tiktok": ChannelParams(vmax=20000.0, k=12000.0, s=0.7, theta=0.4),
-    "ctv": ChannelParams(vmax=60000.0, k=12000.0, s=0.9, theta=0.6),
-    "retail": ChannelParams(vmax=26000.0, k=3500.0, s=0.8, theta=0.2),
+    "search": ChannelParams(vmax=42000.0, k=700.0, s=0.8, theta=0.1),
+    "meta": ChannelParams(vmax=114000.0, k=6000.0, s=0.8, theta=0.3),
+    "tiktok": ChannelParams(vmax=60000.0, k=12000.0, s=0.7, theta=0.4),
+    "ctv": ChannelParams(vmax=180000.0, k=12000.0, s=0.9, theta=0.6),
+    "retail": ChannelParams(vmax=78000.0, k=3500.0, s=0.8, theta=0.2),
 }
 
 # Platform-reported revenue = true contribution * this factor.
 OVERCREDIT: Dict[str, float] = {"search": 2.3, "meta": 1.5, "tiktok": 1.2, "ctv": 0.8, "retail": 1.1}
 
 # (intercept, weekly trend, sin coef, cos coef); seasonal period is 52 weeks.
-TRUE_BASELINE = (40000.0, 150.0, 4000.0, 0.0)
+TRUE_BASELINE = (60000.0, 225.0, 6000.0, 0.0)
 
 WEEKLY_BUDGET = 18750.0
 

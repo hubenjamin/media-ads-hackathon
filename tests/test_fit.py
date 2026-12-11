@@ -41,7 +41,7 @@ def test_band_contains_point_curve(fit):
 
 
 def test_baseline_trend_recovered(fit):
-    assert fit.baseline_coefs[1] == pytest.approx(150.0, rel=0.4)
+    assert fit.baseline_coefs[1] == pytest.approx(225.0, rel=0.4)
 
 
 def test_organic_not_credited_to_paid(data, fit):
