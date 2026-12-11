@@ -117,6 +117,14 @@ def caps_from_uncertainty(
     return {c: (tight if w > threshold else default) for c, w in rel_band_width.items()}
 
 
+def uncertainty_threshold(rel_band_width: Dict[str, float], floor: float = 0.5, factor: float = 1.25) -> float:
+    """A channel is 'wide' when its band is well above the median channel's (never below `floor`)."""
+    vals = sorted(rel_band_width.values())
+    n = len(vals)
+    median = vals[n // 2] if n % 2 else 0.5 * (vals[n // 2 - 1] + vals[n // 2])
+    return max(floor, factor * median)
+
+
 def round_to_dollars(x: Dict[str, float], budget: int) -> Dict[str, int]:
     """Largest-remainder rounding so the result sums exactly to `budget`."""
     floors = {c: int(math.floor(v)) for c, v in x.items()}

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents Buy Media</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15181d; --mute:#5b6472; --line:#e1e5ea; --accent:#2457d6;
+          --good:#127a4a; --bad:#b42318; --warn:#9a6700; --band:#2457d622; --dot:#d4561f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1216; --card:#171b21; --ink:#e8ebf0; --mute:#9aa4b2; --line:#2a313a; --accent:#6b96ff;
+            --good:#4cc38a; --bad:#ff7b72; --warn:#e3b341; --band:#6b96ff2a; --dot:#ff8a5c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:14px; margin:0 0 10px; color:var(--mute); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .sub { color:var(--mute); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  textarea { width:100%; min-height:56px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button[aria-pressed="true"] { background:var(--good); }
+  .headline { font-size:26px; font-weight:700; } .headline small { display:block; font-size:13px; font-weight:400; color:var(--mute); }
+  .good { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .note { color:var(--mute); font-size:13px; }
+  .msg { padding:8px 10px; border-radius:8px; border:1px solid var(--line); margin:8px 0; font-size:14px; }
+  .msg.bad { border-color:var(--bad); } .msg.warn { border-color:var(--warn); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  svg { width:100%; height:auto; display:block; }
+  .curve-band { fill:var(--band); } .curve-line { fill:none; stroke:var(--accent); stroke-width:2; }
+  .axis { stroke:var(--line); } .tick { fill:var(--mute); font-size:10px; }
+  .dot-even { fill:var(--mute); } .dot-opt { fill:var(--dot); }
+  .dot { transition: transform .9s ease-in-out; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } th,td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; } th { color:var(--mute); font-weight:600; }
+  label { font-size:13px; color:var(--mute); } input[type=number] { width:70px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  input[type=range] { width:220px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--bad); color:var(--bad); font-size:12px; }
+  .chip.geo { border-color:var(--warn); color:var(--warn); }
+  .legend span { margin-right:14px; font-size:12px; color:var(--mute); }
+  @media (max-width:560px) { .headline { font-size:21px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agents Buy Media</h1>
+  <p class="sub">One brief in; channel plan, saturation curves and reallocation out. <strong>Synthetic data</strong> with known ground truth.</p>
+
+  <section class="card" aria-label="Brief">
+    <h2>Brief</h2>
+    <textarea id="brief" aria-label="Campaign brief">Q1 launch, $150K, DTC skincare, awareness + sales, US</textarea>
+    <div class="row" style="margin-top:8px"><button id="parse">Plan from brief</button><span id="briefNote" class="note"></span></div>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <div class="headline" id="headline">Loading…</div>
+    <div class="note" id="headlineSub"></div>
+    <div id="alerts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Controls</h2>
+    <div class="row">
+      <label>Total budget <input type="range" id="budget" min="50" max="150" step="10" value="100"> <output id="budgetOut">100%</output></label>
+      <label>Gross margin <input type="number" id="margin" min="0.05" max="1" step="0.05"></label>
+      <button id="optimize">Optimize</button>
+      <button class="ghost" id="advance" aria-pressed="false">Advance 2 weeks</button>
+    </div>
+    <div class="row" id="limits" style="margin-top:10px"></div>
+    <div class="note" style="margin-top:6px">Minimum / maximum share of the weekly budget per channel. CTV and TikTok carry a 10% awareness floor from the brief.</div>
+  </section>
+
+  <section class="card">
+    <h2>Response curves (weekly spend → weekly revenue)</h2>
+    <div class="legend"><span>■ fitted curve with 10–90% band</span><span style="color:var(--mute)">● even split</span><span style="color:var(--dot)">● optimized</span></div>
+    <div class="grid" id="curves"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card"><h2>Plan (flight)</h2><table id="plan"></table><div class="note" id="planNote"></div></section>
+    <section class="card"><h2>Truth check: platform vs incremental</h2><table id="truth"></table>
+      <div class="note">Directional only: the over-credit ratio is noisy on 52 weeks of data.</div></section>
+  </div>
+
+  <section class="card"><h2>How good is the model? (synthetic data)</h2><div id="evalBox" class="note"></div></section>
+</main>
+
+<script type="module">
+import { scenario, truthCheck, planTable, parseBrief } from "./dashboard-logic.js";
+import { steadyResponse } from "./optimizer.js";
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => "$" + Math.round(n).toLocaleString();
+const pct = (n, d = 1) => (n >= 0 ? "+" : "") + n.toFixed(d) + "%";
+const LABEL = { search: "Search", meta: "Meta", tiktok: "TikTok", ctv: "CTV", retail: "Retail media" };
+let bundle, roundIdx = 0, showOpt = false;
+const state = { margin: null, minShare: {}, maxShare: {} };
+
+const W = 300, H = 170, PAD = { l: 34, r: 8, t: 8, b: 20 };
+
+function render() {
+  const meta = bundle.meta, round = bundle.rounds[roundIdx];
+  const s = scenario(bundle, roundIdx, { budgetMult: +$("budget").value / 100, margin: state.margin,
+    minShare: state.minShare, maxShare: state.maxShare, useCaps: roundIdx > 0 });
+  const alerts = [];
+  if (!s.ok) {
+    $("headline").textContent = "No feasible plan";
+    $("headlineSub").textContent = "";
+    alerts.push(`<div class="msg bad">${s.error.replace(/^infeasible:?\s*/i, "Infeasible: ")}. Loosen a minimum or maximum share.</div>`);
+    $("alerts").innerHTML = alerts.join(""); return;
+  }
+  const mult = +$("budget").value / 100;
+  $("headline").innerHTML = `Reallocating at the same spend lifts projected channel revenue <span class="good">${pct(s.liftPct)}</span>` +
+    `<small>${fmt(s.revenue - s.evenRevenue)}/week vs an even split · profit ${s.profitLiftPct == null ? "n/a" : pct(s.profitLiftPct)} at ${(s.margin * 100).toFixed(0)}% gross margin · channel revenue excludes organic baseline (${pct(round.lift_pct_total)} of total revenue)</small>`;
+  $("headlineSub").textContent = `Round ${round.round}${roundIdx > 0 ? ` · ${meta.flight_weeks}-week flight, shifts capped per channel` : ""} · fitted curves, not ground truth`;
+  if (s.saturated) alerts.push(`<div class="msg warn">Budget exceeds saturation: the marginal dollar returns ${s.lam.toFixed(2)}x revenue, below break-even ${(1 / s.margin).toFixed(2)}x at ${(s.margin * 100).toFixed(0)}% margin. Consider spending less.</div>`);
+  if (round.geo_test_channels.length) alerts.push(`<div class="msg warn">Wide uncertainty on ${round.geo_test_channels.map((c) => LABEL[c]).join(", ")}: validate with a geo holdout test before moving more budget there.</div>`);
+  $("alerts").innerHTML = alerts.join("");
+
+  // curves
+  const chans = meta.channels;
+  $("curves").innerHTML = chans.map((c) => {
+    const pts = round.curves[c];
+    const xmax = pts[pts.length - 1].x;
+    const ymax = Math.max(...pts.map((p) => p.hi), 1);
+    const X = (x) => PAD.l + (x / xmax) * (W - PAD.l - PAD.r);
+    const Y = (y) => H - PAD.b - (y / ymax) * (H - PAD.t - PAD.b);
+    const band = pts.map((p) => `${X(p.x)},${Y(p.hi)}`).concat([...pts].reverse().map((p) => `${X(p.x)},${Y(p.lo)}`)).join(" ");
+    const line = pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ");
+    const pos = (x) => `translate(${X(x)}px, ${Y(steadyResponse(x, round.fit[c]))}px)`;
+    const target = showOpt ? s.x[c] : meta.budget_weekly * mult / chans.length;
+    return `<div><strong>${LABEL[c]}</strong> <span class="note">${round.geo_test_channels.includes(c) ? '<span class="chip geo">wide band</span>' : ""}</span>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${LABEL[c]} response curve">
+        <line class="axis" x1="${PAD.l}" y1="${H - PAD.b}" x2="${W - PAD.r}" y2="${H - PAD.b}"/><line class="axis" x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${H - PAD.b}"/>
+        <polygon class="curve-band" points="${band}"/><polyline class="curve-line" points="${line}"/>
+        <text class="tick" x="${PAD.l}" y="${H - 6}">$0</text><text class="tick" x="${W - PAD.r}" y="${H - 6}" text-anchor="end">${fmt(xmax)}/wk</text>
+        <text class="tick" x="${PAD.l - 4}" y="${PAD.t + 8}" text-anchor="end">${fmt(ymax / 1000)}K</text>
+        <circle class="dot-even" r="4" cx="0" cy="0" style="transform:${pos(meta.budget_weekly * mult / chans.length)}"/>
+        <circle class="dot dot-opt" id="dot-${c}" r="5" cx="0" cy="0" style="transform:${pos(target)}"/>
+      </svg>
+      <div class="note">${fmt(s.alloc[c])}/wk now · marginal ROI ${s.marginalRoi[c].toFixed(2)}x · saturation ≈ ${fmt(round.saturation_spend[c])}/wk</div></div>`;
+  }).join("");
+
+  // plan table
+  $("plan").innerHTML = `<tr><th>Channel</th><th>Even / wk</th><th>Plan / wk</th><th>${meta.flight_weeks}-wk total</th></tr>` +
+    planTable(s.alloc, meta.flight_weeks).map((r) => `<tr><td>${LABEL[r.channel]}</td><td>${fmt(s.evenAlloc[r.channel])}</td><td>${fmt(r.weekly)}</td><td>${fmt(r.total)}</td></tr>`).join("") +
+    `<tr><th>Total</th><th></th><th>${fmt(s.budget)}</th><th>${fmt(s.budget * meta.flight_weeks)}</th></tr>`;
+  $("planNote").textContent = "";
+
+  // truth check
+  $("truth").innerHTML = `<tr><th>Channel</th><th>Platform ROAS</th><th>Incremental ROI</th><th>Over-credit</th></tr>` +
+    truthCheck(round).map((r) => `<tr><td>${LABEL[r.channel]}</td><td>${r.platformRoas.toFixed(2)}x</td><td>${r.incrementalRoi == null ? "n/a" : r.incrementalRoi.toFixed(2) + "x"}</td>` +
+      `<td>${r.ratio == null ? "n/a" : r.flag ? `<span class="chip">${r.ratio.toFixed(1)}× over-credited</span>` : r.ratio.toFixed(1) + "×"}</td></tr>`).join("");
+
+  // eval
+  const e = bundle.eval, rob = e.robustness, rec = e.recovery;
+  const med = [...chans].map((c) => rec[c].marginal_roi_rel_err).sort((a, b) => a - b)[2];
+  $("evalBox").innerHTML = `Holdout forecast error <strong>${(e.holdout.model * 100).toFixed(1)}%</strong> vs naive ${(e.holdout.naive * 100).toFixed(1)}%. ` +
+    `Channel ranking by marginal ROI matches ground truth (rank correlation ${rec._rank_corr_marginal_roi.toFixed(2)}); median marginal-ROI error ${(med * 100).toFixed(0)}%. ` +
+    `Backtest under true curves: optimized plan ${pct(e.backtest.lift_vs_even_pct)} vs even split. Across ${rob.n} simulated brands the optimizer beat the even split in <strong>${rob.wins_vs_even}/${rob.n}</strong> (median ${pct(rob.median_lift_pct)}). ` +
+    `Saturation points are weakly identified from one year of data (hence the bands). Real-world validation = geo holdout tests. This demo shows the method on synthetic data; it does not claim to beat Meta or Google inside their own platforms.`;
+}
+
+function buildLimits() {
+  $("limits").innerHTML = bundle.meta.channels.map((c) =>
+    `<span class="note">${LABEL[c]} <label>min <input type="number" min="0" max="100" step="5" data-k="min" data-c="${c}" placeholder="0"></label>
+     <label>max <input type="number" min="0" max="100" step="5" data-k="max" data-c="${c}" placeholder="100"></label>%</span>`).join("");
+  $("limits").addEventListener("input", (ev) => {
+    const t = ev.target; if (!t.dataset.c) return;
+    const v = t.value === "" ? undefined : +t.value / 100;
+    const store = t.dataset.k === "min" ? state.minShare : state.maxShare;
+    if (v === undefined) delete store[t.dataset.c]; else store[t.dataset.c] = v;
+    render();
+  });
+}
+
+async function init() {
+  bundle = await (await fetch("./bundle.json")).json();
+  state.margin = bundle.meta.margin;
+  $("margin").value = state.margin;
+  buildLimits(); render();
+  $("budget").addEventListener("input", () => { $("budgetOut").textContent = $("budget").value + "%"; render(); });
+  $("margin").addEventListener("input", () => { const v = +$("margin").value; if (v > 0 && v <= 1) { state.margin = v; render(); } });
+  $("optimize").addEventListener("click", () => { showOpt = false; render(); requestAnimationFrame(() => requestAnimationFrame(() => { showOpt = true; render(); })); });
+  $("advance").addEventListener("click", () => {
+    roundIdx = roundIdx ? 0 : 1; $("advance").setAttribute("aria-pressed", roundIdx ? "true" : "false");
+    $("advance").textContent = roundIdx ? "Back to round 1" : "Advance 2 weeks"; showOpt = true; render();
+  });
+  $("parse").addEventListener("click", () => {
+    const b = parseBrief($("brief").value);
+    if (b.budget == null) { $("briefNote").textContent = "No budget found in the brief. Add one (e.g. $150K) so the plan has a number to allocate."; return; }
+    const mult = b.budget / (bundle.meta.budget_weekly * bundle.meta.flight_weeks);
+    if (mult < 0.5 || mult > 1.5) { $("briefNote").textContent = `Budget ${fmt(b.budget)} is outside the demo range (${fmt(bundle.meta.budget_weekly * bundle.meta.flight_weeks * 0.5)}–${fmt(bundle.meta.budget_weekly * bundle.meta.flight_weeks * 1.5)}).`; return; }
+    $("budget").value = Math.round(mult * 10) * 10; $("budgetOut").textContent = $("budget").value + "%";
+    state.margin = b.margin ?? bundle.meta.margin; $("margin").value = state.margin;
+    $("briefNote").textContent = `Budget ${fmt(b.budget)} over ${bundle.meta.flight_weeks} weeks · margin ${(state.margin * 100).toFixed(0)}% ${b.margin ? "(from brief)" : "(assumed default)"}${b.awareness ? " · awareness floors applied" : ""}`;
+    showOpt = true; render();
+  });
+}
+init().catch((e) => { $("headline").textContent = "Could not load bundle.json. Serve this folder: python3 -m http.server -d web 8000"; console.error(e); });
+</script>
+</body>
+</html>

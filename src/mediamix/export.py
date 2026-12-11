@@ -15,6 +15,7 @@ from mediamix.optimize import (
     bounds_from,
     caps_from_uncertainty,
     round_to_dollars,
+    uncertainty_threshold,
 )
 from mediamix.simulate import CHANNELS, WEEKLY_BUDGET, Dataset, baseline_series, simulate
 
@@ -97,6 +98,13 @@ def _round_record(n: int, fit: FitResult, data: Dataset, alloc_x: Dict[str, floa
     }
 
 
+def _paid_credit_ratio(fit: FitResult, data: Dataset) -> float:
+    """Fitted paid contribution over true paid contribution on the history (1.0 = no bias)."""
+    fitted = sum(hill(adstock(data.spend[c], fit.params[c].theta), fit.params[c].vmax, fit.params[c].k,
+                      fit.params[c].s).sum() for c in CHANNELS if fit.identified[c])
+    return float(fitted / sum(v.sum() for v in data.true_contrib.values()))
+
+
 def _robustness(margin: float) -> dict:
     lifts: List[float] = []
     for s in ROBUSTNESS_SEEDS:
@@ -115,14 +123,16 @@ def build_bundle(seed: int = 7, margin: float = 0.65, n_boot: int = 30) -> dict:
     fit1 = fit_mmm(data1, n_boot=n_boot, seed=0)
     a1 = allocate(fit1.params, B, lo, hi, margin=margin)
     r1 = _round_record(1, fit1, data1, a1.x, {}, margin, start_week=52)
-    r1["geo_test_channels"] = [c for c in CHANNELS if fit1.identified[c] and rel_band_width(fit1, c, a1.x[c]) > 0.5]
+    w1 = {c: rel_band_width(fit1, c, a1.x[c]) for c in CHANNELS if fit1.identified[c]}
+    r1["geo_test_channels"] = [c for c, w in w1.items() if w > uncertainty_threshold(w1)]
 
     alloc1 = {c: float(r1["allocation"][c]) for c in CHANNELS}
     data2 = simulate(2, seed + 1000, base_alloc=alloc1, start_week=52, prior_spend=data1.spend)
     both = _concat(data1, data2)
     fit2 = fit_mmm(both, n_boot=n_boot, seed=0)
     widths = {c: rel_band_width(fit2, c, alloc1[c]) if fit2.identified[c] else 0.0 for c in CHANNELS}
-    caps = caps_from_uncertainty(widths, SHIFT_CAP_DEFAULT, SHIFT_CAP_TIGHT, 0.5)
+    caps = caps_from_uncertainty(widths, SHIFT_CAP_DEFAULT, SHIFT_CAP_TIGHT,
+                                 uncertainty_threshold({c: w for c, w in widths.items() if fit2.identified[c]}))
     lo2, hi2 = bounds_from(CHANNELS, B, floor_share=_floors(), baseline=alloc1, cap_pct=caps)
     a2 = allocate(fit2.params, B, lo2, hi2, margin=margin)
     r2 = _round_record(2, fit2, both, a2.x, caps, margin, start_week=54)
@@ -146,6 +156,7 @@ def build_bundle(seed: int = 7, margin: float = 0.65, n_boot: int = 30) -> dict:
                  "synthetic": True},
         "rounds": [r1, r2],
         "eval": {"recovery": rec, "holdout": {"model": model_mape, "naive": naive_mape},
-                 "backtest": backtest(fit1, data1), "robustness": _robustness(margin)},
+                 "backtest": backtest(fit1, data1), "robustness": _robustness(margin),
+                 "paid_credit_ratio": _paid_credit_ratio(fit1, data1)},
         "grid": grid,
     }

@@ -22,7 +22,7 @@ def test_bundle_schema(bundle):
         for key in ("allocation", "even_allocation", "saturation_spend", "marginal_roi_even",
                     "platform_roas", "incremental_roi", "overcredit_ratio", "caps"):
             assert key in r
-    assert {"recovery", "holdout", "backtest", "robustness"} <= set(bundle["eval"])
+    assert {"recovery", "holdout", "backtest", "robustness", "paid_credit_ratio"} <= set(bundle["eval"])
     assert {"wins_vs_even", "n", "median_lift_pct"} <= set(bundle["eval"]["robustness"])
     assert len(bundle["grid"]) == 11
     json.dumps(bundle)  # must be JSON serializable

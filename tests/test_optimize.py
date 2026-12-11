@@ -106,3 +106,13 @@ def test_rounding_sums_exactly():
         out = round_to_dollars(dict(zip(CHANNELS, w)), budget)
         assert sum(out.values()) == budget
         assert all(isinstance(v, int) for v in out.values())
+
+
+def test_uncertainty_threshold_is_relative_to_peers():
+    from mediamix.optimize import uncertainty_threshold
+
+    widths = {"a": 2.75, "b": 0.87, "c": 1.03, "d": 0.66, "e": 0.82}
+    assert uncertainty_threshold(widths) == pytest.approx(1.25 * 0.87)
+    assert uncertainty_threshold({"a": 0.1, "b": 0.2}) == 0.5  # floor when all channels are tight
+    caps = caps_from_uncertainty(widths, threshold=uncertainty_threshold(widths))
+    assert [c for c, v in caps.items() if v == 0.10] == ["a"]

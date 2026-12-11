@@ -13,11 +13,11 @@ CHANNELS = ["search", "meta", "tiktok", "ctv", "retail"]
 
 # search saturates earliest, ctv latest; theta = carry-over, s <= 1 keeps curves concave.
 TRUE_PARAMS: Dict[str, ChannelParams] = {
-    "search": ChannelParams(vmax=42000.0, k=700.0, s=0.8, theta=0.1),
-    "meta": ChannelParams(vmax=114000.0, k=6000.0, s=0.8, theta=0.3),
-    "tiktok": ChannelParams(vmax=60000.0, k=12000.0, s=0.7, theta=0.4),
-    "ctv": ChannelParams(vmax=180000.0, k=12000.0, s=0.9, theta=0.6),
-    "retail": ChannelParams(vmax=78000.0, k=3500.0, s=0.8, theta=0.2),
+    "search": ChannelParams(vmax=18200.0, k=700.0, s=0.8, theta=0.1),
+    "meta": ChannelParams(vmax=49400.0, k=6000.0, s=0.8, theta=0.3),
+    "tiktok": ChannelParams(vmax=26000.0, k=12000.0, s=0.7, theta=0.4),
+    "ctv": ChannelParams(vmax=78000.0, k=12000.0, s=0.9, theta=0.6),
+    "retail": ChannelParams(vmax=33800.0, k=3500.0, s=0.8, theta=0.2),
 }
 
 # Platform-reported revenue = true contribution * this factor.
