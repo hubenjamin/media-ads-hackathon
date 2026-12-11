@@ -72,3 +72,28 @@ def test_uncertainty_flags_discriminate(bundle):
 
 def test_demo_plan_is_not_saturated(bundle):
     assert bundle["rounds"][0]["saturated"] is False
+
+
+def test_zero_spend_channel_still_exports():
+    import json
+
+    import numpy as np
+
+    from mediamix.export import _round_record
+    from mediamix.fit import fit_mmm
+    from mediamix.simulate import simulate
+
+    d = simulate(52, seed=3)
+    d.spend["ctv"] = np.zeros(52)
+    f = fit_mmm(d, n_boot=2, seed=0)
+    rec = _round_record(1, f, d, {c: 3750.0 for c in CHANNELS}, {}, 0.65, 52)
+    assert rec["platform_roas"]["ctv"] is None
+    assert rec["incremental_roi"]["ctv"] is None
+    assert rec["true_overcredit_ratio"]["ctv"] is None
+    json.dumps(rec)
+
+
+def test_true_overcredit_ratio_is_ground_truth(bundle):
+    t = bundle["rounds"][0]["true_overcredit_ratio"]
+    assert t["search"] == pytest.approx(2.3, abs=0.4)
+    assert t["ctv"] < 1.0

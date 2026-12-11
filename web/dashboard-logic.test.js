@@ -70,3 +70,44 @@ test("brief parsing reads budget, margin and flags a missing budget", () => {
   assert.equal(b.budget, null);
   assert.equal(b.margin, null);
 });
+
+import { liftWord } from "./dashboard-logic.js";
+
+test("round 2 stays feasible and within scaled caps when the budget slider moves", () => {
+  for (const mult of [0.5, 0.8, 1.2, 1.5]) {
+    const s = scenario(bundle, 1, { useCaps: true, budgetMult: mult });
+    assert.equal(s.ok, true, `mult ${mult}: ${s.error}`);
+    assert.equal(sum(s.alloc), Math.round(18750 * mult));
+    for (const c of ch) {
+      const base = bundle.rounds[0].allocation[c] * mult;
+      assert.ok(Math.abs(s.alloc[c] - base) <= bundle.rounds[1].caps[c] * base + 1, `${c} @${mult}`);
+    }
+  }
+});
+
+test("round 2 infeasible message names the shift caps as a possible cause", () => {
+  const s = scenario(bundle, 1, { useCaps: true, minShare: { meta: 0.6, ctv: 0.6 } });
+  assert.equal(s.ok, false);
+  assert.match(s.error, /shift cap/i);
+});
+
+test("a channel whose minimum exceeds its maximum is infeasible", () => {
+  const s = scenario(bundle, 0, { minShare: { search: 0.5 }, maxShare: { search: 0.3 } });
+  assert.equal(s.ok, false);
+  assert.match(s.error, /search/);
+});
+
+test("headline verb follows the sign of the change", () => {
+  assert.equal(liftWord(4.2), "lifts");
+  assert.equal(liftWord(0), "lifts");
+  assert.equal(liftWord(-8.5), "lowers");
+});
+
+test("truth check tolerates channels with no history and carries the synthetic ground truth", () => {
+  const round = { platform_roas: { a: null, b: 5 }, incremental_roi: { a: null, b: 2 },
+    overcredit_ratio: { a: null, b: 2.5 }, true_overcredit_ratio: { a: null, b: 2.3 } };
+  const rows = Object.fromEntries(truthCheck(round).map((r) => [r.channel, r]));
+  assert.equal(rows.a.flag, false);
+  assert.equal(rows.a.platformRoas, null);
+  assert.equal(rows.b.trueRatio, 2.3);
+});

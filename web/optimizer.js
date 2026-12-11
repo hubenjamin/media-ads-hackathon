@@ -32,6 +32,9 @@ const sum = (o, chans) => chans.reduce((t, c) => t + o[c], 0);
 export function allocate(params, budget, lo, hi, margin = 0.65) {
   if (!(margin > 0 && margin <= 1)) throw new Error("margin must be in (0, 1]");
   const chans = Object.keys(params);
+  for (const c of chans) {
+    if (lo[c] > hi[c] + 1e-9) throw new Error(`infeasible: ${c} minimum exceeds its maximum`);
+  }
   if (sum(lo, chans) > budget + 1e-9) throw new Error("infeasible: sum of channel minimums exceeds budget");
   if (sum(hi, chans) < budget - 1e-9) throw new Error("infeasible: sum of channel maximums is below budget");
 

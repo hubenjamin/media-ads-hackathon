@@ -27,7 +27,7 @@ export function scenario(bundle, roundIdx, opts = {}) {
     lo[c] = Math.max(floor, opts.minShare?.[c] ?? 0) * B;
     hi[c] = (opts.maxShare?.[c] ?? 1) * B;
     if (opts.useCaps && roundIdx > 0) {
-      const base = bundle.rounds[roundIdx - 1].allocation[c];
+      const base = bundle.rounds[roundIdx - 1].allocation[c] * (opts.budgetMult ?? 1); // caps scale with the budget
       const cap = round.caps[c];
       lo[c] = Math.max(lo[c], base * (1 - cap));
       hi[c] = Math.min(hi[c], base * (1 + cap));
@@ -37,7 +37,8 @@ export function scenario(bundle, roundIdx, opts = {}) {
   try {
     a = allocate(round.fit, B, lo, hi, margin);
   } catch (e) {
-    return { ok: false, error: e.message };
+    const why = opts.useCaps && roundIdx > 0 ? " (round 2 also limits each channel to its shift cap from the last cycle)" : "";
+    return { ok: false, error: e.message + why };
   }
   const even = Object.fromEntries(chans.map((c) => [c, B / chans.length]));
   const evenRevenue = chans.reduce((t, c) => t + steadyResponse(even[c], round.fit[c]), 0);
@@ -69,6 +70,7 @@ export function truthCheck(round, threshold = 1.5) {
       platformRoas: round.platform_roas[channel],
       incrementalRoi: round.incremental_roi[channel],
       ratio,
+      trueRatio: round.true_overcredit_ratio?.[channel] ?? null,
       flag: ratio != null && ratio > threshold,
     };
   });
@@ -90,4 +92,8 @@ export function parseBrief(text) {
   const g = text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:gross\s*)?margin/i);
   const margin = g ? parseFloat(g[1]) / 100 : null;
   return { budget, margin, awareness: /awareness/i.test(text), sales: /sales|revenue|conversion/i.test(text) };
+}
+
+export function liftWord(liftPct) {
+  return liftPct >= 0 ? "lifts" : "lowers";
 }

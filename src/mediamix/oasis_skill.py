@@ -32,12 +32,12 @@ def render_engine_bundle(bundle: dict) -> str:
                 f"Headline: reallocating at the same spend lifts projected channel revenue {r['lift_pct']:+.1f}% vs an even split "
                 f"({r['lift_pct_total']:+.1f}% of total revenue incl. organic); profit {r['profit_lift_pct']:+.1f}%. "
                 f"Saturated: {'yes' if r['saturated'] else 'no'}.", "",
-                "| Channel | Even/wk | Plan/wk | Marginal ROI at even | Saturation spend/wk (80% of ceiling, weakly identified) | Platform ROAS | Incremental ROI | Over-credit |",
-                "|---|---|---|---|---|---|---|---|"]
+                "| Channel | Even/wk | Plan/wk | Marginal ROI at even | Platform ROAS | Incremental ROI | Over-credit |",
+                "|---|---|---|---|---|---|---|"]
         for c in m["channels"]:
             ratio = r["overcredit_ratio"][c]
             out.append(f"| {LABEL[c]} | ${r['even_allocation'][c]:,} | ${r['allocation'][c]:,} | {_x(r['marginal_roi_even'][c])} | "
-                       f"${r['saturation_spend'][c]:,.0f} | {_x(r['platform_roas'][c])} | {_x(r['incremental_roi'][c])} | "
+                       f"{_x(r['platform_roas'][c])} | {_x(r['incremental_roi'][c])} | "
                        f"{'n/a' if ratio is None else f'{ratio:.1f}x'} |")
         out.append("")
         if r["caps"]:
@@ -50,10 +50,14 @@ def render_engine_bundle(bundle: dict) -> str:
         out.append("")
     e = bundle["eval"]
     rob = e["robustness"]
+    errs = sorted(v["sat_spend_rel_err"] for k, v in e["recovery"].items() if not k.startswith("_"))
+    sat_err = errs[len(errs) // 2]
     out += ["## How good is the model", "",
             f"Holdout forecast error {e['holdout']['model']:.1%} vs naive {e['holdout']['naive']:.1%}. "
             f"Across {rob['n']} simulated brands the optimizer beat the even split in {rob['wins_vs_even']}/{rob['n']} "
             f"(median {rob['median_lift_pct']:+.1f}%). Paid contribution is over-credited about "
-            f"{(e['paid_credit_ratio'] - 1):.0%} because organic share is not identified. Saturation points are weakly "
-            "identified; the over-credit ratio is directional only. Real-world validation needs geo holdout tests.", ""]
+            f"{(e['paid_credit_ratio'] - 1):.0%} because organic share is not identified. Saturation points are not reliably "
+            "identified (median error " + f"{sat_err:.0%}" + "), so no saturation figures are given. Over-credit ratios are noisy "
+            "estimates and can be wrong for individual channels; only the ranking of the worst channel is reliable. "
+            "Real-world validation needs geo holdout tests.", ""]
     return "\n".join(out)

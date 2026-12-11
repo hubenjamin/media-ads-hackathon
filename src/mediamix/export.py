@@ -57,14 +57,19 @@ def _round_record(n: int, fit: FitResult, data: Dataset, alloc_x: Dict[str, floa
     profit_opt, profit_even = margin * rev_opt - B, margin * rev_even - B
     lam_check = allocate(fit.params, B, lo, hi, margin=margin)
     xs = np.linspace(0.0, 2 * B, 41)
-    curves, plat, incr, ratio = {}, {}, {}, {}
+    curves, plat, incr, ratio, true_ratio = {}, {}, {}, {}, {}
     for c in CHANNELS:
         p = fit.params[c]
         lo_b, hi_b = curve_band(fit, c, xs)
         curves[c] = [{"x": float(x), "y": steady_response(x, p), "lo": float(l), "hi": float(h)}
                      for x, l, h in zip(xs, lo_b, hi_b)]
         spend_total = float(np.sum(data.spend[c]))
+        if spend_total <= 0:  # channel never ran in the history: nothing to attribute
+            plat[c], incr[c], ratio[c], true_ratio[c] = None, None, None, None
+            continue
         plat[c] = float(np.sum(data.platform_revenue[c])) / spend_total
+        true_contrib_total = float(np.sum(data.true_contrib[c]))
+        true_ratio[c] = float(np.sum(data.platform_revenue[c])) / true_contrib_total if true_contrib_total > 0 else None
         if fit.identified[c]:
             contrib = hill(adstock(data.spend[c], p.theta), p.vmax, p.k, p.s).sum()
             incr[c] = float(contrib) / spend_total
@@ -94,6 +99,7 @@ def _round_record(n: int, fit: FitResult, data: Dataset, alloc_x: Dict[str, floa
         "platform_roas": plat,
         "incremental_roi": incr,
         "overcredit_ratio": ratio,
+        "true_overcredit_ratio": true_ratio,  # synthetic ground truth, for the eval panel only
         "geo_test_channels": [],
     }
 

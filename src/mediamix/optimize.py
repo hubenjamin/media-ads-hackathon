@@ -50,6 +50,9 @@ def allocate(
     if not (0.0 < margin <= 1.0):
         raise ValueError("margin must be in (0, 1]")
     chans = list(params)
+    for c in chans:
+        if lo[c] > hi[c] + 1e-9:
+            raise InfeasibleError(f"{c}: minimum exceeds maximum")
     if sum(lo[c] for c in chans) > budget + 1e-9:
         raise InfeasibleError("sum of channel minimums exceeds budget")
     if sum(hi[c] for c in chans) < budget - 1e-9:

@@ -81,14 +81,14 @@
   <div class="grid">
     <section class="card"><h2>Plan (flight)</h2><table id="plan"></table><div class="note" id="planNote"></div></section>
     <section class="card"><h2>Truth check: platform vs incremental</h2><table id="truth"></table>
-      <div class="note">Directional only: the over-credit ratio is noisy on 52 weeks of data.</div></section>
+      <div class="note">Estimated from 52 noisy weeks: the ratio can be wrong for individual channels (compare with the synthetic ground truth). Treat the ranking of the worst channel as the reliable part.</div></section>
   </div>
 
   <section class="card"><h2>How good is the model? (synthetic data)</h2><div id="evalBox" class="note"></div></section>
 </main>
 
 <script type="module">
-import { scenario, truthCheck, planTable, parseBrief } from "./dashboard-logic.js";
+import { scenario, truthCheck, planTable, parseBrief, liftWord } from "./dashboard-logic.js";
 import { steadyResponse } from "./optimizer.js";
 
 const $ = (id) => document.getElementById(id);
@@ -109,10 +109,12 @@ function render() {
     $("headline").textContent = "No feasible plan";
     $("headlineSub").textContent = "";
     alerts.push(`<div class="msg bad">${s.error.replace(/^infeasible:?\s*/i, "Infeasible: ")}. Loosen a minimum or maximum share.</div>`);
-    $("alerts").innerHTML = alerts.join(""); return;
+    $("alerts").innerHTML = alerts.join("");
+    for (const id of ["curves", "plan", "truth"]) $(id).innerHTML = "";  // never leave numbers from a previous scenario
+    return;
   }
   const mult = +$("budget").value / 100;
-  $("headline").innerHTML = `Reallocating at the same spend lifts projected channel revenue <span class="good">${pct(s.liftPct)}</span>` +
+  $("headline").innerHTML = `Reallocating at the same spend ${liftWord(s.liftPct)} projected channel revenue <span class="${s.liftPct >= 0 ? "good" : "bad"}">${pct(s.liftPct)}</span>` +
     `<small>${fmt(s.revenue - s.evenRevenue)}/week vs an even split · profit ${s.profitLiftPct == null ? "n/a" : pct(s.profitLiftPct)} at ${(s.margin * 100).toFixed(0)}% gross margin · channel revenue excludes organic baseline (${pct(round.lift_pct_total)} of total revenue)</small>`;
   $("headlineSub").textContent = `Round ${round.round}${roundIdx > 0 ? ` · ${meta.flight_weeks}-week flight, shifts capped per channel` : ""} · fitted curves, not ground truth`;
   if (s.saturated) alerts.push(`<div class="msg warn">Budget exceeds saturation: the marginal dollar returns ${s.lam.toFixed(2)}x revenue, below break-even ${(1 / s.margin).toFixed(2)}x at ${(s.margin * 100).toFixed(0)}% margin. Consider spending less.</div>`);
@@ -130,7 +132,8 @@ function render() {
     const band = pts.map((p) => `${X(p.x)},${Y(p.hi)}`).concat([...pts].reverse().map((p) => `${X(p.x)},${Y(p.lo)}`)).join(" ");
     const line = pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ");
     const pos = (x) => `translate(${X(x)}px, ${Y(steadyResponse(x, round.fit[c]))}px)`;
-    const target = showOpt ? s.x[c] : meta.budget_weekly * mult / chans.length;
+    const evenX = meta.budget_weekly * mult / chans.length;
+    const target = showOpt ? s.x[c] : evenX;
     return `<div><strong>${LABEL[c]}</strong> <span class="note">${round.geo_test_channels.includes(c) ? '<span class="chip geo">wide band</span>' : ""}</span>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${LABEL[c]} response curve">
         <line class="axis" x1="${PAD.l}" y1="${H - PAD.b}" x2="${W - PAD.r}" y2="${H - PAD.b}"/><line class="axis" x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${H - PAD.b}"/>
@@ -138,9 +141,9 @@ function render() {
         <text class="tick" x="${PAD.l}" y="${H - 6}">$0</text><text class="tick" x="${W - PAD.r}" y="${H - 6}" text-anchor="end">${fmt(xmax)}/wk</text>
         <text class="tick" x="${PAD.l - 4}" y="${PAD.t + 8}" text-anchor="end">${fmt(ymax / 1000)}K</text>
         <circle class="dot-even" r="4" cx="0" cy="0" style="transform:${pos(meta.budget_weekly * mult / chans.length)}"/>
-        <circle class="dot dot-opt" id="dot-${c}" r="5" cx="0" cy="0" style="transform:${pos(target)}"/>
+        <circle class="dot dot-opt" id="dot-${c}" r="5" cx="0" cy="0" style="transform:${pos(target)}" data-target="${pos(s.x[c])}"/>
       </svg>
-      <div class="note">${fmt(s.alloc[c])}/wk now · marginal ROI ${s.marginalRoi[c].toFixed(2)}x · saturation ≈ ${fmt(round.saturation_spend[c])}/wk</div></div>`;
+      <div class="note">${fmt(s.alloc[c])}/wk now · marginal ROI ${s.marginalRoi[c].toFixed(2)}x</div></div>`;
   }).join("");
 
   // plan table
@@ -150,17 +153,19 @@ function render() {
   $("planNote").textContent = "";
 
   // truth check
-  $("truth").innerHTML = `<tr><th>Channel</th><th>Platform ROAS</th><th>Incremental ROI</th><th>Over-credit</th></tr>` +
-    truthCheck(round).map((r) => `<tr><td>${LABEL[r.channel]}</td><td>${r.platformRoas.toFixed(2)}x</td><td>${r.incrementalRoi == null ? "n/a" : r.incrementalRoi.toFixed(2) + "x"}</td>` +
-      `<td>${r.ratio == null ? "n/a" : r.flag ? `<span class="chip">${r.ratio.toFixed(1)}× over-credited</span>` : r.ratio.toFixed(1) + "×"}</td></tr>`).join("");
+  $("truth").innerHTML = `<tr><th>Channel</th><th>Platform ROAS</th><th>Incremental ROI</th><th>Over-credit (est.)</th><th>Ground truth</th></tr>` +
+    truthCheck(round).map((r) => `<tr><td>${LABEL[r.channel]}</td><td>${r.platformRoas == null ? "n/a" : r.platformRoas.toFixed(2) + "x"}</td><td>${r.incrementalRoi == null ? "n/a" : r.incrementalRoi.toFixed(2) + "x"}</td>` +
+      `<td>${r.ratio == null ? "n/a" : r.flag ? `<span class="chip">${r.ratio.toFixed(1)}× over-credited</span>` : r.ratio.toFixed(1) + "×"}</td><td>${r.trueRatio == null ? "n/a" : r.trueRatio.toFixed(1) + "×"}</td></tr>`).join("");
 
   // eval
   const e = bundle.eval, rob = e.robustness, rec = e.recovery;
-  const med = [...chans].map((c) => rec[c].marginal_roi_rel_err).sort((a, b) => a - b)[2];
+  const sorted = (k) => chans.map((c) => rec[c][k]).sort((a, b) => a - b)[2];
+  const worst = Math.min(...rob.lifts_pct);
   $("evalBox").innerHTML = `Holdout forecast error <strong>${(e.holdout.model * 100).toFixed(1)}%</strong> vs naive ${(e.holdout.naive * 100).toFixed(1)}%. ` +
-    `Channel ranking by marginal ROI matches ground truth (rank correlation ${rec._rank_corr_marginal_roi.toFixed(2)}); median marginal-ROI error ${(med * 100).toFixed(0)}%. ` +
-    `Backtest under true curves: optimized plan ${pct(e.backtest.lift_vs_even_pct)} vs even split. Across ${rob.n} simulated brands the optimizer beat the even split in <strong>${rob.wins_vs_even}/${rob.n}</strong> (median ${pct(rob.median_lift_pct)}). ` +
-    `Saturation points are weakly identified from one year of data (hence the bands). Real-world validation = geo holdout tests. This demo shows the method on synthetic data; it does not claim to beat Meta or Google inside their own platforms.`;
+    `Channel ranking by marginal ROI matches ground truth (rank correlation ${rec._rank_corr_marginal_roi.toFixed(2)}); median marginal-ROI error ${(sorted("marginal_roi_rel_err") * 100).toFixed(0)}%. ` +
+    `Backtest under true curves: optimized plan ${pct(e.backtest.lift_vs_even_pct)} vs even split. Across ${rob.n} simulated brands the optimizer beat the even split in <strong>${rob.wins_vs_even}/${rob.n}</strong> (median ${pct(rob.median_lift_pct)}, worst ${pct(worst)}); the simulator was tuned by us, so read this as a method check, not a benchmark. ` +
+    `<strong>Not met:</strong> saturation points are not reliably identified from one year of data (median error ${(sorted("sat_spend_rel_err") * 100).toFixed(0)}%), so none are shown, only the curve and its band. ` +
+    `Paid channels are over-credited about ${((e.paid_credit_ratio - 1) * 100).toFixed(0)}% because organic share is not identifiable. Real-world validation = geo holdout tests. This demo shows the method on synthetic data; it does not claim to beat Meta or Google inside their own platforms.`;
 }
 
 function buildLimits() {
@@ -183,7 +188,13 @@ async function init() {
   buildLimits(); render();
   $("budget").addEventListener("input", () => { $("budgetOut").textContent = $("budget").value + "%"; render(); });
   $("margin").addEventListener("input", () => { const v = +$("margin").value; if (v > 0 && v <= 1) { state.margin = v; render(); } });
-  $("optimize").addEventListener("click", () => { showOpt = false; render(); requestAnimationFrame(() => requestAnimationFrame(() => { showOpt = true; render(); })); });
+  $("optimize").addEventListener("click", () => {
+    showOpt = false; render();  // dots start at the even split; then move the existing elements so the CSS transition runs
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      showOpt = true;
+      document.querySelectorAll(".dot-opt").forEach((d) => { d.style.transform = d.dataset.target; });
+    }));
+  });
   $("advance").addEventListener("click", () => {
     roundIdx = roundIdx ? 0 : 1; $("advance").setAttribute("aria-pressed", roundIdx ? "true" : "false");
     $("advance").textContent = roundIdx ? "Back to round 1" : "Advance 2 weeks"; showOpt = true; render();

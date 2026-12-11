@@ -116,3 +116,11 @@ def test_uncertainty_threshold_is_relative_to_peers():
     assert uncertainty_threshold({"a": 0.1, "b": 0.2}) == 0.5  # floor when all channels are tight
     caps = caps_from_uncertainty(widths, threshold=uncertainty_threshold(widths))
     assert [c for c, v in caps.items() if v == 0.10] == ["a"]
+
+
+def test_min_above_max_for_one_channel_raises():
+    lo = {c: 0.0 for c in CHANNELS}
+    hi = {c: B for c in CHANNELS}
+    lo["search"], hi["search"] = 5000.0, 3000.0  # sums are fine, this channel is not
+    with pytest.raises(InfeasibleError):
+        allocate(TRUE_PARAMS, B, lo, hi)

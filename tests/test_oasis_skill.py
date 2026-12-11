@@ -33,3 +33,15 @@ def test_skill_lists_caps_and_geo_test_channels_for_round_two():
     for ch in r2["geo_test_channels"]:
         assert ch in md
     assert "20%" in md or "10%" in md
+
+
+def test_skill_does_not_hand_agents_unidentified_saturation_figures():
+    md = render_engine_bundle(BUNDLE)
+    assert "Saturation spend" not in md
+    assert "not reliably identified" in md
+
+
+def test_skill_caveats_the_overcredit_ratio_and_states_paid_bias():
+    md = render_engine_bundle(BUNDLE)
+    assert "can be wrong for individual channels" in md
+    assert "over-credited about" in md

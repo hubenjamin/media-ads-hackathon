@@ -44,6 +44,8 @@ infeasible = [
      "lo": {c: 0.3 * B for c in CHANNELS}, "hi": {c: B for c in CHANNELS}},
     {"name": "caps_below_budget", "params": FIT, "budget": B, "margin": 0.65,
      "lo": {c: 0.0 for c in CHANNELS}, "hi": {c: 1000.0 for c in CHANNELS}},
+    {"name": "one_channel_min_above_max", "params": FIT, "budget": B, "margin": 0.65,
+     "lo": {**{c: 0.0 for c in CHANNELS}, "search": 5000.0}, "hi": {**{c: B for c in CHANNELS}, "search": 3000.0}},
 ]
 out = ROOT / "tests" / "fixtures" / "optimizer_cases.json"
 out.write_text(json.dumps({"channels": CHANNELS, "cases": cases, "infeasible": infeasible}, indent=1))
