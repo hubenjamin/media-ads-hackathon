@@ -14,3 +14,6 @@ __pycache__/
 
 # Demo audit output
 demo_audit.jsonl
+
+# Live-agent demo scratch
+demo/last-run.jsonl
