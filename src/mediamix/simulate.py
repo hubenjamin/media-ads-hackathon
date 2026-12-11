@@ -13,10 +13,10 @@ CHANNELS = ["search", "meta", "tiktok", "ctv", "retail"]
 
 # search saturates earliest, ctv latest; theta = carry-over, s <= 1 keeps curves concave.
 TRUE_PARAMS: Dict[str, ChannelParams] = {
-    "search": ChannelParams(vmax=22000.0, k=1200.0, s=0.8, theta=0.1),
+    "search": ChannelParams(vmax=14000.0, k=700.0, s=0.8, theta=0.1),
     "meta": ChannelParams(vmax=38000.0, k=6000.0, s=0.8, theta=0.3),
-    "tiktok": ChannelParams(vmax=30000.0, k=7000.0, s=0.7, theta=0.4),
-    "ctv": ChannelParams(vmax=50000.0, k=14000.0, s=0.9, theta=0.6),
+    "tiktok": ChannelParams(vmax=20000.0, k=12000.0, s=0.7, theta=0.4),
+    "ctv": ChannelParams(vmax=60000.0, k=12000.0, s=0.9, theta=0.6),
     "retail": ChannelParams(vmax=26000.0, k=3500.0, s=0.8, theta=0.2),
 }
 
