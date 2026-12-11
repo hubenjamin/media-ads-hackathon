@@ -57,7 +57,7 @@ Agents (Oasis teammates)
 - Seller (simulated): counters within its rate-card floor.
 - Analyst: after "Advance 2 weeks," explains curve changes, proposes a capped shift, flags over-credited channels.
 
-Oasis features used: `create_agent`, `create_room`, skills (`save_workspace_skill`, `assign_workspace_skills`) for rules (max 10–20% shift per cycle, walk-away logic), tool modes for approval, `build_workflow` for the two-week cadence, per-agent `budget_amount_usd` caps.
+Oasis features used: `create_agent`, `create_room`, skills (`save_workspace_skill`, `assign_workspace_skills`) for rules (default 20% shift cap per cycle, 10% for uncertain channels, walk-away logic), tool modes for approval, `build_workflow` for the two-week cadence, per-agent `budget_amount_usd` caps.
 
 ## 6. Demo flow (about 3 minutes)
 
@@ -70,9 +70,9 @@ Oasis features used: `create_agent`, `create_room`, skills (`save_workspace_skil
 
 ## 7. Data and model
 
-- Simulator: about 5 channels (e.g. search, Meta, TikTok, CTV, retail media), weekly spend and revenue, hidden Hill + adstock params, noise, an over-crediting factor for platform-reported ROAS. Primary data source. CSV upload is a stretch goal.
+- Simulator: about 5 channels (e.g. search, Meta, TikTok, CTV, retail media), weekly spend and revenue, hidden Hill + adstock params, noise, an over-crediting factor for platform-reported ROAS. Baseline (organic) revenue has a linear trend and an annual seasonal term, so paid channels cannot be credited for organic growth. Primary data source. CSV upload is a stretch goal.
 - Fit: adstock + Hill per channel (Python). Output: parameters, uncertainty bands, saturation point, marginal ROI.
-- Optimizer: equal marginal ROI, with channel locks and a per-cycle shift cap.
+- Optimizer: equal marginal ROI, with per-channel min/max limits, locks, and per-channel per-cycle shift caps (see 9c). A gross-margin input sets the break-even marginal ROI (1/margin) and drives profit figures and the "saturated" flag.
 - Cadence: two-week checkpoints (reads of adstock and learning periods make one week too noisy); monthly budget commit. UI says "Advance 2 weeks."
 
 ## 8. Evaluation (shown honestly as synthetic-data proof)
@@ -101,6 +101,13 @@ Oasis features used: `create_agent`, `create_room`, skills (`save_workspace_skil
 - Headline baseline: even split. Lift computed on fitted curves; true-curve numbers appear only in Evaluation (section 8).
 - Optimizer fallback: Python also precomputes a grid of allocations so sliders work if Base44 cannot run the optimizer live.
 - Negotiation: real LLM turns by default; keep a recorded run as a failure-mode fallback, with the approval gate still real.
+
+## 9c. Revisions after approval (user-requested 2026-12-11)
+
+- Organic growth: baseline = intercept + linear trend + annual seasonality, in simulator and fit. Rationale: otherwise paid channels get credit for organic growth and ROI is inflated.
+- Gross margin: single input. Taken from the brief when stated (user decision); otherwise default 0.65, which the Planner must state aloud as an assumption (default value is the user's choice). Break-even marginal ROI = 1/margin; "saturated" means the optimum's marginal ROI is below that. Profit figures reported next to revenue.
+- Budget limits: per-channel min/max share plus committed minimums for IO channels; per-cycle shift cap defaults to 20% (platform learning-period rule of thumb) and tightens to 10% for channels with a wide curve band, where the Analyst recommends a geo test before a larger move. The 20%/10% values and the wide-band threshold (relative band width above 0.5) are my calls.
+- Roadmap only (not in demo scope): new vs returning customers/CAC/LTV, price and promo effects, brand halo between channels.
 
 ## 10. Left to the builder
 
