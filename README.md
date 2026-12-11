@@ -1,6 +1,6 @@
 # Agents Buy Media: hackathon demo
 
-Claude agents plan a cross-channel media budget from one brief, negotiate a direct buy (a human approves), and reallocate budget every two weeks from fitted response curves. All data is synthetic with known ground truth.
+**Agents Buy Media** turns one campaign brief into a measured media plan. Claude agents plan a cross-channel budget, negotiate a direct CTV buy against a rate card, and pause for human approval before anything is sent. Under the agents sits a deterministic engine: adstock and saturation response curves per channel, an optimizer that equalizes marginal returns, and a two-week checkpoint that refits and proposes capped budget shifts. A truth check compares platform-reported ROAS with incremental ROI. Built and evaluated on synthetic data, with honest limits shown, and an automatic recorded-run fallback for reliable demos.
 
 ## Run the demo
     .venv/bin/python scripts/serve_demo.py            # http://127.0.0.1:8000 (live Claude from .env)

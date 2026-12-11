@@ -31,6 +31,7 @@ function init(status) {
       <span class="badge" id="ap-badge">Replaying recorded run</span></div>
     <div class="log" id="ap-log" style="margin-top:10px" aria-live="polite"></div></section>`;
   const log = $("ap-log");
+  $("advance").style.display = "none";  // the panel's own Advance button drives round 2 when the agent server is running
   let es = null, poll = null, since = 0;
 
   const add = (html) => { const d = document.createElement("div"); d.className = "ev"; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
@@ -48,7 +49,9 @@ function init(status) {
   function handle(ev) {
     if (ev.replayed) $("ap-badge").style.display = "inline-block";
     switch (ev.type) {
-      case "stage": add(`<div class="stage">${esc(ev.name)}</div>`); break;
+      case "stage": add(`<div class="stage">${esc(ev.name)}</div>`);
+        if (ev.name === "planning" && $("advance").getAttribute("aria-pressed") === "true") $("advance").click();  // new run starts at round 1
+        break;
       case "agent_message": { const d = add(`${chip(ev.agent)}<pre></pre>`); d.querySelector("pre").innerHTML = esc(ev.text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); break; }
       case "tool_call": add(`<span class="tool">${esc(ev.agent)} → ${esc(ev.name)}(${esc(JSON.stringify(ev.args))}) ${ev.summary === "ok" ? "" : esc(ev.summary)}</span>`); break;
       case "negotiation_turn": { const d = add(`${chip(ev.speaker)}<strong>${fmt(ev.cpm)} CPM</strong> ${ev.clamped ? '<span class="clamp">(held to the agreed limits)</span>' : ""}<pre></pre>`); d.querySelector("pre").textContent = ev.message; break; }
