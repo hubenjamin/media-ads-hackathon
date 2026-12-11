@@ -49,7 +49,7 @@ function init(status) {
     if (ev.replayed) $("ap-badge").style.display = "inline-block";
     switch (ev.type) {
       case "stage": add(`<div class="stage">${esc(ev.name)}</div>`); break;
-      case "agent_message": { const d = add(`${chip(ev.agent)}<pre></pre>`); d.querySelector("pre").textContent = ev.text; break; }
+      case "agent_message": { const d = add(`${chip(ev.agent)}<pre></pre>`); d.querySelector("pre").innerHTML = esc(ev.text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); break; }
       case "tool_call": add(`<span class="tool">${esc(ev.agent)} → ${esc(ev.name)}(${esc(JSON.stringify(ev.args))}) ${ev.summary === "ok" ? "" : esc(ev.summary)}</span>`); break;
       case "negotiation_turn": { const d = add(`${chip(ev.speaker)}<strong>${fmt(ev.cpm)} CPM</strong> ${ev.clamped ? '<span class="clamp">(held to the agreed limits)</span>' : ""}<pre></pre>`); d.querySelector("pre").textContent = ev.message; break; }
       case "deal": add(ev.status === "deal"

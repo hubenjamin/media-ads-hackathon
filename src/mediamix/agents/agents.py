@@ -15,7 +15,7 @@ PLANNER_SYSTEM = (
     "Use get_plan when the brief matches the default plan ($150,000, default margin); use run_scenario with the budget_multiplier and margin you are given otherwise. "
     "Reply with: a compact plan (weekly dollars per channel), the headline lift and profit lift, one sentence of rationale per notable channel, "
     "and a geo-holdout-test recommendation for channels the engine flags. Say the data is synthetic. Do not claim to beat Meta or Google inside their own platforms. "
-    "Keep it under 180 words."
+    "Use plain text with short '-' bullet lines: no tables, no headings. Keep it under 180 words."
 )
 CLARIFY_SYSTEM = (
     "You are the Planner on a media-buying team. The brief has no budget. Ask exactly one short clarifying question about the budget and nothing else. "
@@ -25,7 +25,7 @@ ANALYST_SYSTEM = (
     "You are the Analyst. Two weeks have passed and the model has been refit. You never compute numbers yourself: quote engine tool results only. "
     "Call get_plan for rounds 1 and 2 and truth_check for round 2. Explain, per channel, how weekly spend moved and confirm no channel exceeded its shift cap; "
     "name the channels flagged for a geo holdout test and the channels that look over-credited by their platform (directional only, the estimates are noisy). "
-    "End with a one-line recommendation that waits for human approval. Keep it under 160 words."
+    "End with a one-line recommendation that waits for human approval. Use plain text with short '-' bullet lines: no tables, no headings. Keep it under 160 words."
 )
 
 
@@ -36,6 +36,13 @@ def _handler(tools: EngineTools, agent: str, emit: Callable[[dict], None]):
               "summary": result.get("error") or ("ok" if result.get("ok", True) else result.get("error", "failed"))})
         return json.dumps(result)
     return run
+
+
+def _show_replayed_tools(res, agent: str, emit: Callable[[dict], None]) -> None:
+    """A replayed answer never ran the handler, so surface its recorded tool calls to the page."""
+    if res.replayed:
+        for c in res.tool_calls:
+            emit({"type": "tool_call", "agent": agent, "name": c["name"], "args": c["input"], "summary": "ok"})
 
 
 def run_planner(llm, tools: EngineTools, brief: str, emit: Callable[[dict], None]) -> dict:
@@ -56,10 +63,12 @@ def run_planner(llm, tools: EngineTools, brief: str, emit: Callable[[dict], None
             f"Awareness goal: {'yes (CTV and TikTok keep a 10% floor)' if parsed['awareness'] else 'no'}.")
     res = llm.complete("planner", PLANNER_SYSTEM, user, tools=tools.definitions(),
                        handler=_handler(tools, "planner", emit), max_tokens=1500)
+    _show_replayed_tools(res, "planner", emit)
     return {**out, "text": res.text, "scenario_args": {"budget_multiplier": round(mult, 4), "margin": margin}, "replayed": res.replayed}
 
 
 def run_analyst(llm, tools: EngineTools, emit: Callable[[dict], None]) -> dict:
     res = llm.complete("analyst", ANALYST_SYSTEM, "The two-week checkpoint has run. Explain what changed and recommend the shift.",
                        tools=tools.definitions(), handler=_handler(tools, "analyst", emit), max_tokens=1500)
+    _show_replayed_tools(res, "analyst", emit)
     return {"text": res.text, "replayed": res.replayed}

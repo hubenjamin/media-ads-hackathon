@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -52,6 +53,8 @@ class LLM:
         self.allow_fallback = allow_fallback
         self.effort = effort
         self._used: set = set()
+        self.breaker_seconds = 60.0  # after a live failure, replay without retrying the API for this long
+        self._down_until = 0.0
 
     # -- live -----------------------------------------------------------------
     def _create(self, **kw):
@@ -120,11 +123,14 @@ class LLM:
     def complete(self, role: str, system: str, user: str, tools: Optional[list] = None,
                  handler: Optional[Callable[[str, dict], str]] = None, max_tokens: int = 4000) -> LLMResult:
         key = _key(role, system, user)
+        if self.allow_fallback and time.time() < self._down_until:
+            return self._replay(key, role)
         try:
             res = self._live(role, system, user, tools, handler, max_tokens)
         except Exception:
             if not self.allow_fallback:
                 raise
+            self._down_until = time.time() + self.breaker_seconds
             return self._replay(key, role)
         self._record(key, role, res)
         return res
@@ -146,7 +152,8 @@ def llm_from_env(env_path: Path = ROOT / ".env", **kw) -> LLM:
 
     file_env = _read_env(Path(env_path))
     get = lambda k: os.environ.get(k) or file_env.get(k) or None
-    client = anthropic.Anthropic(api_key=get("ANTHROPIC_API_KEY"), base_url=get("ANTHROPIC_API_BASE"))
+    client = anthropic.Anthropic(api_key=get("ANTHROPIC_API_KEY"), base_url=get("ANTHROPIC_API_BASE"),
+                                 timeout=float(get("DEMO_TIMEOUT") or 45), max_retries=1)
     return LLM(
         client=client,
         model=get("DEMO_MODEL") or DEFAULT_MODEL,

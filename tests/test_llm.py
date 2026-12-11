@@ -99,3 +99,23 @@ def test_env_loader_maps_api_base_to_base_url(tmp_path, monkeypatch):
     assert str(llm.client.base_url).startswith("https://example.invalid")
     assert llm.client.api_key == "k-test"
     assert llm.model == "claude-opus-5-5"
+
+
+def test_after_a_failure_later_calls_replay_without_hitting_the_api_again(tmp_path):
+    first = make(tmp_path, [text_resp("one"), text_resp("two")])
+    first.complete("buyer", "sys", "a")
+    first.complete("buyer", "sys", "b")
+    client = FakeClient([RuntimeError("down")])
+    second = LLM(client=client, record_path=tmp_path / "r2.jsonl", replay_path=tmp_path / "rec.jsonl")
+    assert second.complete("buyer", "sys", "x").text == "one"
+    assert second.complete("buyer", "sys", "y").text == "two"
+    assert len(client.calls) == 1  # breaker open: the second call never reached the API
+
+
+def test_client_is_built_with_a_short_timeout_and_one_retry(tmp_path, monkeypatch):
+    for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_API_BASE", "DEMO_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    env = tmp_path / ".env"
+    env.write_text("ANTHROPIC_API_KEY=k\n")
+    llm = llm_from_env(env)
+    assert llm.client.max_retries == 1 and llm.client.timeout <= 60

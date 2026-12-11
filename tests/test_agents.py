@@ -59,3 +59,16 @@ def test_analyst_gets_tools_and_never_compute_rule():
     assert r["text"] == "analysis" and llm.calls[0]["tools"]
     assert "never compute" in llm.calls[0]["system"].lower()
     assert any(e["type"] == "tool_call" and e["agent"] == "analyst" for e in ev)
+
+
+def test_replayed_tool_calls_are_still_shown_as_events():
+    class Replay:
+        def complete(self, role, system, user, **kw):
+            return LLMResult("recorded", tool_calls=[{"name": "get_plan", "input": {"round": 1}, "result": "{}"}], replayed=True)
+
+    ev = []
+    run_planner(Replay(), TOOLS, "Q1 launch, $150K, DTC skincare", ev.append)
+    assert [e["name"] for e in ev if e["type"] == "tool_call"] == ["get_plan"]
+    ev2 = []
+    run_analyst(Replay(), TOOLS, ev2.append)
+    assert any(e["type"] == "tool_call" and e["agent"] == "analyst" for e in ev2)
