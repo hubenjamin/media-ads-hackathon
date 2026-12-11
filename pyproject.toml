@@ -2,4 +2,11 @@
 name = "media-ads-hackathon"
 version = "0.1.0"
 requires-python = ">=3.9"
-dependencies = []
+dependencies = ["numpy", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
