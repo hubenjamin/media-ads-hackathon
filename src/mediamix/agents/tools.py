@@ -52,12 +52,19 @@ class EngineTools:
     def _get_plan(self, args: dict) -> dict:
         i = self._round(args)
         r = self.b["rounds"][i]
-        return {"round": i + 1, "weekly_budget": self.b["meta"]["budget_weekly"], "flight_weeks": self.b["meta"]["flight_weeks"],
+        out = {"round": i + 1, "weekly_budget": self.b["meta"]["budget_weekly"], "flight_weeks": self.b["meta"]["flight_weeks"],
                 "margin": self.b["meta"]["margin"], "allocation": r["allocation"], "even_allocation": r["even_allocation"],
                 "lift_pct": round(r["lift_pct"], 1), "lift_pct_total_revenue": round(r["lift_pct_total"], 1),
                 "profit_lift_pct": None if r["profit_lift_pct"] is None else round(r["profit_lift_pct"], 1),
                 "saturated": r["saturated"], "geo_test_channels": r["geo_test_channels"], "shift_caps": r["caps"],
                 "note": "lift_pct is on channel-attributable revenue (excludes organic baseline); data is synthetic"}
+        if i > 0:
+            prev = self.b["rounds"][i - 1]["allocation"]
+            out["change_vs_round_1"] = {
+                c: {"from": prev[c], "to": r["allocation"][c], "pct": round(100 * (r["allocation"][c] - prev[c]) / prev[c], 1),
+                    "cap_pct": r["caps"][c] * 100, "within_cap": abs(r["allocation"][c] - prev[c]) <= r["caps"][c] * prev[c] + 1}
+                for c in self.ch}
+        return out
 
     def _run_scenario(self, args: dict) -> dict:
         i = self._round(args)

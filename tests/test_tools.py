@@ -37,3 +37,14 @@ def test_model_quality_states_saturation_not_met():
     r = T.call("model_quality", {})
     assert r["saturation_points_reliably_identified"] is False
     assert r["robustness"]["wins_vs_even"] <= r["robustness"]["n"]
+
+
+def test_round_two_plan_reports_moves_and_cap_compliance():
+    r = T.call("get_plan", {"round": 2})
+    moves = r["change_vs_round_1"]
+    assert set(moves) == set(BUNDLE["meta"]["channels"])
+    assert all(m["within_cap"] for m in moves.values())
+    m = moves["meta"]
+    assert m["from"] == BUNDLE["rounds"][0]["allocation"]["meta"] and m["to"] == BUNDLE["rounds"][1]["allocation"]["meta"]
+    assert m["cap_pct"] == BUNDLE["rounds"][1]["caps"]["meta"] * 100
+    assert "change_vs_round_1" not in T.call("get_plan", {"round": 1})

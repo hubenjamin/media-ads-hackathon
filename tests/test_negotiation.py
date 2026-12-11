@@ -36,7 +36,7 @@ def test_reaches_deal_between_floor_and_walk_away():
 
 
 def test_seller_below_floor_is_clamped_and_flagged():
-    deal, ev = run([js(11.2)], [js(9.0, "ok, 9")], max_turns=1)
+    deal, ev = run([js(11.2), js(10.5, accept=True)], [js(9.0, "ok, 9")], max_turns=1)
     seller_turn = [e for e in ev if e.get("speaker") == "seller"][0]
     assert seller_turn["cpm"] == CTV.floor and seller_turn["clamped"] is True
 
@@ -67,3 +67,32 @@ def test_no_deal_when_exchanges_run_out():
 def test_extra_impressions_pct_is_ask_over_deal():
     deal, _ = run([js(12.0)], [js(12.0, accept=True)])
     assert deal.extra_impressions_pct == pytest.approx(round((14.0 / 12.0 - 1) * 100, 1))
+
+
+def test_buyer_gets_a_closing_turn_when_final_counter_is_within_walk_away():
+    deal, ev = run([js(11.2), js(12.4, accept=True)], [js(12.4)], max_turns=1)
+    assert deal.status == "deal" and deal.cpm == 12.4
+    assert ev[-1]["speaker"] == "buyer" and ev[-1]["accepted"] is True
+
+
+def test_closing_decline_is_no_deal():
+    deal, _ = run([js(11.2), js(11.5, accept=False)], [js(12.4)], max_turns=1)
+    assert deal.status == "no_deal"
+
+
+def test_no_closing_turn_when_final_counter_is_above_walk_away():
+    llm = Scripted([js(11.0)], [js(13.0)])
+    deal = negotiate(llm, CTV, 6000.0, 8, lambda e: None, max_turns=1)
+    assert deal.status == "no_deal" and llm.calls.count("buyer") == 1
+
+
+def test_agents_are_told_how_many_exchanges_remain():
+    seen = []
+
+    class Spy(Scripted):
+        def complete(self, role, system, user, **kw):
+            seen.append(user)
+            return super().complete(role, system, user, **kw)
+
+    negotiate(Spy([js(11.0)], [js(13.0)]), CTV, 6000.0, 8, lambda e: None, max_turns=1)
+    assert "exchange 1 of 1" in seen[0].lower()
