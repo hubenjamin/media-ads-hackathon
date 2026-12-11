@@ -21,7 +21,7 @@
   textarea { width:100%; min-height:56px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
   button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  button[aria-pressed="true"] { background:var(--good); }
+  button[aria-pressed="true"] { background:var(--good); color:#fff; border-color:var(--good); }
   .headline { font-size:26px; font-weight:700; } .headline small { display:block; font-size:13px; font-weight:400; color:var(--mute); }
   .good { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
   .note { color:var(--mute); font-size:13px; }
@@ -53,6 +53,8 @@
     <textarea id="brief" aria-label="Campaign brief">Q1 launch, $150K, DTC skincare, awareness + sales, US</textarea>
     <div class="row" style="margin-top:8px"><button id="parse">Plan from brief</button><span id="briefNote" class="note"></span></div>
   </section>
+
+  <div id="agent-panel"></div>
 
   <section class="card" aria-live="polite">
     <div class="headline" id="headline">Loading…</div>
@@ -87,6 +89,7 @@
   <section class="card"><h2>How good is the model? (synthetic data)</h2><div id="evalBox" class="note"></div></section>
 </main>
 
+<script type="module" src="./agent-panel.js"></script>
 <script type="module">
 import { scenario, truthCheck, planTable, parseBrief, liftWord } from "./dashboard-logic.js";
 import { steadyResponse } from "./optimizer.js";
